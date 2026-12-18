@@ -1,0 +1,57 @@
+# Production stack (Dokploy-style). Every service runs the same image; docker/entrypoint.sh starts the
+# process named in `command`. MySQL and Redis are external (e.g. Dokploy databases on dokploy-network).
+# The domain points at the `web` service, port 8000. Set APP_TRUSTED_HOSTS, CORS_ALLOWED_ORIGINS and API_KEY in .env.
+
+x-api: &api
+  build: .
+  restart: unless-stopped
+  # queue:work finishes its current job after SIGTERM; wait a little longer than the worker's --timeout.
+  stop_grace_period: 75s
+  env_file: .env
+  volumes:
+    # Local-disk files (when FILESYSTEM_DISK is not s3), shared by every process.
+    - storage:/var/www/html/storage/app
+    # Daily log files survive redeploys; every service writes to the same folder.
+    - logs:/var/www/html/storage/logs
+  networks:
+    - dokploy-network
+    - default
+
+services:
+  web:
+    <<: *api
+    command: ["web"]
+    stop_grace_period: 30s
+    expose:
+      - "8000"
+    # /up passes EnsureTrustedHost because the request comes from 127.0.0.1 inside the container.
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/up') === false ? 1 : 0);"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
+  # Payment emails (OrderPaid) and other queued listeners. --timeout=60 stays below the queue's
+  # retry_after (90 by default), so a job never runs twice.
+  queue:
+    <<: *api
+    command: ["worker", "--tries=3", "--timeout=60", "--sleep=3", "--max-time=3600"]
+    # The FrankenPHP base image's own healthcheck asks Caddy's admin endpoint, which only web runs.
+    healthcheck:
+      disable: true
+
+  # orders:expire (every minute), payments:check-pending (every 5 minutes), daily prune jobs.
+  scheduler:
+    <<: *api
+    command: ["scheduler"]
+    healthcheck:
+      disable: true
+
+volumes:
+  storage:
+  logs:
+
+networks:
+  dokploy-network:
+    external: true

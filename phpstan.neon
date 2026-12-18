@@ -1,0 +1,10 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    paths:
+        - app
+    level: 8
+    # Read the cast arrays in models' casts() methods (their @return array<string, string> hides them otherwise).
+    parseModelCastsMethod: true
+    tmpDir: storage/framework/cache/phpstan

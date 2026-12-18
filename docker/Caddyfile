@@ -1,0 +1,23 @@
+# FrankenPHP for the API container. TLS is done by the reverse proxy in front (Traefik/Dokploy),
+# so this listens on plain HTTP port 8000. Security headers come from App\Shared\Http\Middleware\SecurityHeaders.
+{
+	admin off
+	auto_https off
+	frankenphp
+}
+
+:8000 {
+	root * /var/www/html/public
+	encode zstd gzip
+
+	# JSON bodies only; the API takes no file uploads yet (raise this with upload_max_filesize in php.ini).
+	request_body {
+		max_size 2MB
+	}
+
+	# Dotfiles (.htaccess and the like) are never served.
+	@dotfiles path_regexp /\.
+	respond @dotfiles 404
+
+	php_server
+}
