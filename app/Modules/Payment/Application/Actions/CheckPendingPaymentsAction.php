@@ -15,8 +15,9 @@ final class CheckPendingPaymentsAction
     ) {}
 
     /**
-     * Fallback for lost notifications: ask the gateway about each pending payment at least a minute old (DOKU's
-     * advice) and up to an hour past its expiry. Paid ones are settled; unpaid ones past expiry are marked expired.
+     * Fallback for lost notifications: ask the gateway about each pending or expired payment at least a minute old
+     * (DOKU's advice) until an hour past its expiry, so a payment made just before the deadline whose notification
+     * was lost is still settled. Paid ones are settled; unpaid pending ones past expiry are marked expired.
      *
      * @return array{paid: int, expired: int}
      */
@@ -25,7 +26,7 @@ final class CheckPendingPaymentsAction
         $result = ['paid' => 0, 'expired' => 0];
 
         Payment::query()
-            ->where('status', PaymentStatus::Pending)
+            ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Expired])
             ->whereNotNull('gateway_payload')
             ->where('created_at', '<=', now()->subMinute())
             ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>=', now()->subHour()))
@@ -42,7 +43,7 @@ final class CheckPendingPaymentsAction
                     if ($paid) {
                         $this->settlePayment->execute($payment->reference, $payment->amount);
                         $result['paid']++;
-                    } elseif ($payment->expires_at?->isPast()) {
+                    } elseif ($payment->status === PaymentStatus::Pending && $payment->expires_at?->isPast()) {
                         $payment->update(['status' => PaymentStatus::Expired]);
                         $result['expired']++;
                     }

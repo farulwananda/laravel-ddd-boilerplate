@@ -11,8 +11,5 @@ final class PaymentSucceeded
 {
     use Dispatchable;
 
-    public function __construct(
-        public readonly int $paymentId,
-        public readonly int $orderId,
-    ) {}
+    public function __construct(public readonly int $orderId) {}
 }

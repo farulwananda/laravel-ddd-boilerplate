@@ -7,6 +7,7 @@ use App\Modules\Payment\Domain\Data\PaymentInstruction;
 use App\Modules\Payment\Domain\Data\QrisRequest;
 use App\Modules\Payment\Domain\Data\VirtualAccountRequest;
 use App\Modules\Payment\Domain\Enums\PaymentMethod;
+use App\Modules\Payment\Domain\Enums\VirtualAccountBank;
 use App\Modules\Payment\Domain\Exceptions\PaymentGatewayException;
 use App\Modules\Payment\Domain\Models\Payment;
 use Illuminate\Http\Client\ConnectionException;
@@ -25,6 +26,8 @@ use JsonException;
 final class DokuGateway implements PaymentGateway
 {
     private const string TOKEN_PATH = '/authorization/v1/access-token/b2b';
+
+    private const string TOKEN_CACHE_KEY = 'doku:b2b-access-token';
 
     private const string CREATE_VA_PATH = '/virtual-accounts/bi-snap-va/v1.1/transfer-va/create-va';
 
@@ -60,7 +63,7 @@ final class DokuGateway implements PaymentGateway
             'trxId' => $request->reference,
             'totalAmount' => $this->amount($request->amount),
             'additionalInfo' => [
-                'channel' => $request->bank->dokuChannel(),
+                'channel' => $this->channel($request->bank),
                 'virtualAccountConfig' => ['reusableStatus' => false],
             ],
             'virtualAccountTrxType' => 'C',
@@ -192,26 +195,31 @@ final class DokuGateway implements PaymentGateway
     }
 
     /**
-     * B2B access token, cached until shortly before it expires.
+     * B2B access token, cached until a minute before the `expiresIn` DOKU gives it.
      */
     private function accessToken(): string
     {
-        return Cache::remember('doku:b2b-access-token', now()->addMinutes(14), function (): string {
-            $timestamp = now()->toIso8601String();
+        if (is_string($cached = Cache::get(self::TOKEN_CACHE_KEY))) {
+            return $cached;
+        }
 
-            $response = $this->send(self::TOKEN_PATH, DokuSnapSignature::minify(['grantType' => 'client_credentials']), [
-                'X-CLIENT-KEY' => (string) $this->config['client_id'],
-                'X-TIMESTAMP' => $timestamp,
-                'X-SIGNATURE' => DokuSnapSignature::forAccessToken(
-                    (string) $this->config['client_id'],
-                    $timestamp,
-                    $this->privateKey(),
-                    $this->config['private_key_passphrase'],
-                ),
-            ]);
+        $timestamp = now()->toIso8601String();
 
-            return $response->json('accessToken') ?: throw new PaymentGatewayException('DOKU returned no access token: '.$response->json('responseMessage', $response->body()));
-        });
+        $response = $this->send(self::TOKEN_PATH, DokuSnapSignature::minify(['grantType' => 'client_credentials']), [
+            'X-CLIENT-KEY' => (string) $this->config['client_id'],
+            'X-TIMESTAMP' => $timestamp,
+            'X-SIGNATURE' => DokuSnapSignature::forAccessToken(
+                (string) $this->config['client_id'],
+                $timestamp,
+                $this->privateKey(),
+                $this->config['private_key_passphrase'],
+            ),
+        ]);
+
+        $token = $response->json('accessToken') ?: throw new PaymentGatewayException('DOKU returned no access token: '.$response->json('responseMessage', $response->body()));
+        Cache::put(self::TOKEN_CACHE_KEY, $token, max(0, (int) $response->json('expiresIn', 900) - 60));
+
+        return $token;
     }
 
     /**
@@ -238,6 +246,19 @@ final class DokuGateway implements PaymentGateway
         $key = (string) $this->config['private_key'];
 
         return is_file($key) ? (string) file_get_contents($key) : $key;
+    }
+
+    /**
+     * DOKU channel id sent as additionalInfo.channel.
+     */
+    private function channel(VirtualAccountBank $bank): string
+    {
+        return match ($bank) {
+            VirtualAccountBank::Bca => 'VIRTUAL_ACCOUNT_BCA',
+            VirtualAccountBank::Bri => 'VIRTUAL_ACCOUNT_BRI',
+            VirtualAccountBank::Mandiri => 'VIRTUAL_ACCOUNT_BANK_MANDIRI',
+            VirtualAccountBank::Bni => 'VIRTUAL_ACCOUNT_BNI',
+        };
     }
 
     /**

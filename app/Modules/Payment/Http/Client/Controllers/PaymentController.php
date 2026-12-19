@@ -28,7 +28,7 @@ class PaymentController extends Controller
         } catch (PaymentGatewayException $exception) {
             report($exception);
 
-            throw ApiException::badGateway(__('api.payments.gateway_unavailable'), $exception);
+            throw new ApiException(Response::HTTP_BAD_GATEWAY, __('api.payments.gateway_unavailable'), $exception);
         }
 
         return ApiResource::make(['data' => PaymentResource::make($payment)])

@@ -47,6 +47,7 @@ final class CreatePaymentAction
         }
 
         $customer = $this->customers->find($customerId);
+        $customerNumber = $method === PaymentMethod::VirtualAccount ? $this->newCustomerNumber() : null;
 
         $payment = Payment::create([
             'order_id' => $order->id,
@@ -58,10 +59,10 @@ final class CreatePaymentAction
             'bank' => $bank,
             'amount' => $order->amount,
             'status' => PaymentStatus::Pending,
-            'virtual_account_customer_number' => $method === PaymentMethod::VirtualAccount ? $this->newCustomerNumber() : null,
+            'virtual_account_customer_number' => $customerNumber,
         ]);
 
-        $expiresAt = now()->addMinutes((int) config('services.doku.payment_expiry_minutes', 60))->min($order->expiresAt);
+        $expiresAt = now()->addMinutes((int) config('services.doku.payment_expiry_minutes'))->min($order->expiresAt);
 
         try {
             $instruction = match ($method) {
@@ -69,7 +70,7 @@ final class CreatePaymentAction
                     reference: $payment->reference,
                     amount: $payment->amount,
                     bank: $bank ?? throw new LogicException('A virtual account payment needs a bank.'),
-                    customerNumber: $payment->virtual_account_customer_number ?? throw new LogicException('A virtual account payment needs a customer number.'),
+                    customerNumber: $customerNumber,
                     customerName: $customer->name,
                     customerEmail: $customer->email,
                     expiresAt: $expiresAt,

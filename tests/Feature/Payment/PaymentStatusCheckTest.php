@@ -54,6 +54,19 @@ it('leaves an unpaid payment pending until it expires, then marks it expired', f
     expect($payment->fresh()->status)->toBe(PaymentStatus::Expired);
 });
 
+it('keeps checking an expired payment for an hour and settles it if the gateway reports it paid', function () {
+    $order = Order::factory()->expired()->create(['total_amount' => 150000]);
+    $recent = qrisPayment(['order_id' => $order->id, 'amount' => 150000, 'status' => PaymentStatus::Expired, 'expires_at' => now()->subMinutes(20)]);
+    $old = qrisPayment(['status' => PaymentStatus::Expired, 'expires_at' => now()->subMinutes(61)]);
+    fakeDoku(['responseCode' => '2005100', 'latestTransactionStatus' => '00', 'transactionStatusDesc' => 'Success']);
+
+    $this->artisan('payments:check-pending')->expectsOutput('Settled 1 payment(s), expired 0.');
+
+    expect($recent->fresh()->status)->toBe(PaymentStatus::Paid)
+        ->and($order->fresh()->status)->toBe(OrderStatus::Paid)
+        ->and($old->fresh()->status)->toBe(PaymentStatus::Expired);
+});
+
 it('checks a virtual account and treats it as paid only with a payment request id', function () {
     $vaData = ['partnerServiceId' => '   19008', 'customerNo' => '0000000001', 'virtualAccountNo' => '   190080000000001'];
     $payment = Payment::factory()->create(['gateway_payload' => ['virtualAccountData' => $vaData], 'created_at' => now()->subMinutes(5)]);

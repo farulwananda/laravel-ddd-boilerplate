@@ -11,6 +11,18 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class PaymentResource extends JsonResource
 {
+    private bool $withGatewayPayload = false;
+
+    /**
+     * Include the raw gateway response, for support on the payment detail.
+     */
+    public function withGatewayPayload(): static
+    {
+        $this->withGatewayPayload = true;
+
+        return $this;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -28,7 +40,7 @@ class PaymentResource extends JsonResource
             'virtual_account_number' => $this->virtual_account_number,
             'expires_at' => $this->expires_at?->toIso8601String(),
             'paid_at' => $this->paid_at?->toIso8601String(),
-            'gateway_payload' => $this->when($request->routeIs('backoffice.payments.show'), $this->gateway_payload),
+            'gateway_payload' => $this->when($this->withGatewayPayload, $this->gateway_payload),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

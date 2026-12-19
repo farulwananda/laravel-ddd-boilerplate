@@ -41,7 +41,7 @@ final class SettlePaymentAction
         [$payment, $justPaid] = $settled;
 
         if ($justPaid) {
-            PaymentSucceeded::dispatch($payment->id, $payment->order_id);
+            PaymentSucceeded::dispatch($payment->order_id);
         }
 
         return $payment;
