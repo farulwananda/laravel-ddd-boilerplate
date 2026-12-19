@@ -1,6 +1,6 @@
 # laravel-ddd-boilerplate
 
-Boilerplate API backend (tanpa frontend) di Laravel 13 dan PHP 8.3+, dengan struktur DDD modular. Versi Go dengan fitur dan struktur yang sama: [laravel-go-ddd-boilerplate](https://github.com/farulwananda/laravel-go-ddd-boilerplate).
+Boilerplate API backend (tanpa frontend) di Laravel 13 dan PHP 8.3+, dengan struktur DDD modular. Versi lain dengan fitur dan struktur yang sama: [laravel-go-ddd-boilerplate](https://github.com/farulwananda/laravel-go-ddd-boilerplate) (Go) dan [laravel-rust-ddd-boilerplate](https://github.com/farulwananda/laravel-rust-ddd-boilerplate) (Rust).
 
 Aturan kerja lengkap (untuk manusia dan agent AI) ada di [AGENTS.md](AGENTS.md).
 
