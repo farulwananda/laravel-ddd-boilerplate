@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Auth\Contracts\AuthMiddleware;
+use App\Modules\Auth\Domain\Enums\TokenAbility;
 use App\Modules\Auth\Http\Client\Controllers\AuthController;
 use App\Modules\Auth\Http\Client\Controllers\GoogleLoginController;
 use App\Modules\Auth\Http\Client\Controllers\PasswordResetController;
@@ -15,10 +17,10 @@ Route::prefix('auth')->name('auth.')->group(function (): void {
     });
 
     Route::post('refresh', [AuthController::class, 'refresh'])
-        ->middleware(['throttle:auth', 'auth:sanctum', 'abilities:refresh'])
+        ->middleware(['throttle:auth', 'auth:sanctum', 'abilities:'.TokenAbility::Refresh->value])
         ->name('refresh');
 
-    Route::middleware('auth.access')->group(function (): void {
+    Route::middleware(AuthMiddleware::ACCESS_TOKEN)->group(function (): void {
         Route::get('me', [AuthController::class, 'me'])->name('me');
         Route::post('logout', [AuthController::class, 'logout'])->name('logout');
     });

@@ -38,16 +38,6 @@ class UserFactory extends Factory
     }
 
     /**
-     * Indicate that the model's email address should be unverified.
-     */
-    public function unverified(): static
-    {
-        return $this->state(fn (array $attributes): array => [
-            'email_verified_at' => null,
-        ]);
-    }
-
-    /**
      * Give the user a backoffice role. Roles and permissions are synced first, so tests need no seeding.
      */
     public function withRole(Role $role): static

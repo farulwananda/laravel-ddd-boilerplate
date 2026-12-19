@@ -21,7 +21,12 @@ class AuthController extends Controller
 {
     public function register(RegisterRequest $request, RegisterUserAction $registerUser): ApiResource
     {
-        $accessToken = $registerUser->execute($request->toData(), $request->string('device_name')->toString());
+        $accessToken = $registerUser->execute(
+            $request->string('name')->toString(),
+            $request->string('email')->lower()->toString(),
+            $request->string('password')->toString(),
+            $request->string('device_name')->toString(),
+        );
 
         return ApiResource::make(['data' => AccessTokenResource::make($accessToken)])
             ->status(Response::HTTP_CREATED)
@@ -50,9 +55,6 @@ class AuthController extends Controller
         return ApiResource::make(['data' => AccessTokenResource::make($refreshTokenPair->execute($user, $user->currentAccessToken()))]);
     }
 
-    /**
-     * Revoke the access token and its refresh token.
-     */
     public function logout(#[CurrentUser] User $user, LogoutAction $logout): ApiResource
     {
         $logout->execute($user, $user->currentAccessToken());

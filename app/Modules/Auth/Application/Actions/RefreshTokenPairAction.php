@@ -9,16 +9,19 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 final class RefreshTokenPairAction
 {
-    public function __construct(private IssueTokenPairAction $issueTokenPair) {}
+    public function __construct(
+        private LogoutAction $logout,
+        private IssueTokenPairAction $issueTokenPair,
+    ) {}
 
     /**
-     * Rotate: revoke every token of the refresh token's family (the refresh token itself and
-     * its access token) and issue a new pair in the same family. A used refresh token stops working.
+     * Rotate: end the refresh token's session (it and its access token) and issue a new pair in the same family.
+     * A used refresh token stops working.
      */
     public function execute(User $user, PersonalAccessToken $refreshToken): TokenPairData
     {
         return DB::transaction(function () use ($user, $refreshToken): TokenPairData {
-            $user->tokens()->where('family', $refreshToken->family)->delete();
+            $this->logout->execute($user, $refreshToken);
 
             return $this->issueTokenPair->execute($user, $refreshToken->name, $refreshToken->family);
         });

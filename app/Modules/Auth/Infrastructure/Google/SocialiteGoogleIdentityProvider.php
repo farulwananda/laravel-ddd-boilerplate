@@ -5,10 +5,12 @@ namespace App\Modules\Auth\Infrastructure\Google;
 use App\Modules\Auth\Domain\Contracts\GoogleIdentityProvider;
 use App\Modules\Auth\Domain\Data\GoogleProfile;
 use App\Modules\Auth\Domain\Exceptions\InvalidGoogleToken;
+use Exception;
+use GuzzleHttp\Exception\ClientException;
+use GuzzleHttp\Exception\TransferException;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\GoogleProvider;
 use LogicException;
-use Throwable;
 
 final class SocialiteGoogleIdentityProvider implements GoogleIdentityProvider
 {
@@ -16,7 +18,15 @@ final class SocialiteGoogleIdentityProvider implements GoogleIdentityProvider
     {
         try {
             $googleUser = $this->google()->userFromToken($accessToken);
-        } catch (Throwable $exception) {
+        } catch (TransferException $exception) {
+            // Google answering 4xx means the token is bad; a timeout or 5xx is an outage and must surface as one.
+            if (! $exception instanceof ClientException) {
+                throw $exception;
+            }
+
+            throw new InvalidGoogleToken(__('api.auth.google_token_invalid'), previous: $exception);
+        } catch (Exception $exception) {
+            // Socialite wraps every failed ID-token (JWT) check in a plain Exception.
             throw new InvalidGoogleToken(__('api.auth.google_token_invalid'), previous: $exception);
         }
 

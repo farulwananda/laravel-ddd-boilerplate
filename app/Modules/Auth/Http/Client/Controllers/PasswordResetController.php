@@ -3,7 +3,6 @@
 namespace App\Modules\Auth\Http\Client\Controllers;
 
 use App\Modules\Auth\Application\Actions\ResetPasswordAction;
-use App\Modules\Auth\Application\Actions\SendPasswordResetLinkAction;
 use App\Modules\Auth\Http\Client\Requests\ForgotPasswordRequest;
 use App\Modules\Auth\Http\Client\Requests\ResetPasswordRequest;
 use App\Shared\Http\ApiResource;
@@ -16,9 +15,9 @@ class PasswordResetController extends Controller
     /**
      * Always answers the same way so the endpoint does not reveal which emails are registered.
      */
-    public function forgot(ForgotPasswordRequest $request, SendPasswordResetLinkAction $sendResetLink): ApiResource
+    public function forgot(ForgotPasswordRequest $request): ApiResource
     {
-        $status = $sendResetLink->execute($request->string('email')->lower()->toString());
+        $status = Password::sendResetLink(['email' => $request->string('email')->lower()->toString()]);
 
         if ($status === Password::ResetThrottled) {
             throw ValidationException::withMessages(['email' => __($status)]);

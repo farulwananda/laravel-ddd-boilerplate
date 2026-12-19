@@ -4,6 +4,14 @@ use App\Modules\Auth\Domain\Contracts\GoogleIdentityProvider;
 use App\Modules\Auth\Domain\Data\GoogleProfile;
 use App\Modules\Auth\Domain\Exceptions\InvalidGoogleToken;
 use App\Modules\Auth\Domain\Models\User;
+use App\Modules\Auth\Infrastructure\Google\SocialiteGoogleIdentityProvider;
+use GuzzleHttp\Client;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\Psr7\Response;
+use Laravel\Socialite\Facades\Socialite;
 
 function fakeGoogle(?GoogleProfile $profile): void
 {
@@ -47,4 +55,17 @@ it('rejects an invalid Google token', function () {
     $this->postJson('/api/v1/auth/google', ['access_token' => 'bad', 'device_name' => 'ios'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('access_token', 'data');
+});
+
+it('treats a token Google rejects as invalid but lets a Google outage surface as one', function () {
+    $googleAnswers = function (Response|Throwable ...$answers): void {
+        Socialite::driver('google')->setHttpClient(new Client(['handler' => HandlerStack::create(new MockHandler($answers))]));
+    };
+    $provider = new SocialiteGoogleIdentityProvider;
+
+    $googleAnswers(new Response(401, [], '{"error":"invalid_token"}'));
+    expect(fn () => $provider->profileFromAccessToken('bad-token'))->toThrow(InvalidGoogleToken::class);
+
+    $googleAnswers(new ConnectException('Connection refused', new Request('GET', 'https://www.googleapis.com/oauth2/v3/userinfo')));
+    expect(fn () => $provider->profileFromAccessToken('good-token'))->toThrow(ConnectException::class);
 });

@@ -9,6 +9,7 @@ case "$1" in
         # Only the web service migrates, so a deploy runs migrations once.
         if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
             php artisan migrate --force
+            php artisan auth:sync-roles
         fi
         exec frankenphp run --config /etc/frankenphp/Caddyfile
         ;;

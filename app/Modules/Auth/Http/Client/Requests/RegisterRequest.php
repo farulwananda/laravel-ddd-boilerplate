@@ -2,7 +2,6 @@
 
 namespace App\Modules\Auth\Http\Client\Requests;
 
-use App\Modules\Auth\Application\Data\RegisterUserData;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
 
@@ -19,14 +18,5 @@ class RegisterRequest extends FormRequest
             'password' => ['required', 'confirmed', Password::defaults()],
             'device_name' => ['required', 'string', 'max:255'],
         ];
-    }
-
-    public function toData(): RegisterUserData
-    {
-        return new RegisterUserData(
-            name: $this->string('name')->toString(),
-            email: $this->string('email')->lower()->toString(),
-            password: $this->string('password')->toString(),
-        );
     }
 }

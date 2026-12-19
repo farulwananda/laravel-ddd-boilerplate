@@ -15,7 +15,7 @@ class RoleController extends Controller
     {
         return ApiResource::make(['data' => array_map(fn (Role $role): array => [
             'name' => $role->value,
-            'permissions' => $role === Role::SuperAdmin ? ['*'] : $role->permissions(),
+            'permissions' => $role->permissions(),
         ], Role::cases())]);
     }
 }

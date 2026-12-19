@@ -2,8 +2,8 @@
 
 namespace App\Modules\Auth\Http\Backoffice\Controllers;
 
-use App\Modules\Auth\Domain\Enums\Role;
 use App\Modules\Auth\Domain\Models\User;
+use App\Modules\Auth\Http\Backoffice\Resources\UserResource;
 use App\Shared\Http\ApiResource;
 use App\Shared\Http\Controller;
 use Illuminate\Container\Attributes\CurrentUser;
@@ -16,14 +16,9 @@ class MeController extends Controller
      */
     public function __invoke(#[CurrentUser] User $user): ApiResource
     {
-        $isSuperAdmin = $user->hasRole(Role::SuperAdmin->value);
-
         return ApiResource::make(['data' => [
-            'id' => $user->public_id,
-            'name' => $user->name,
-            'email' => $user->email,
-            'roles' => $user->getRoleNames(),
-            'permissions' => $isSuperAdmin ? Role::allPermissions() : $user->getAllPermissions()->pluck('name')->values(),
+            ...UserResource::make($user->load('roles'))->resolve(),
+            'permissions' => $user->getAllPermissions()->pluck('name')->values(),
         ]]);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Auth\Http\Backoffice\Controllers;
 
+use App\Modules\Auth\Domain\Enums\Role;
 use App\Modules\Auth\Domain\Models\User;
 use App\Modules\Auth\Http\Backoffice\Resources\UserResource;
 use App\Shared\Http\ApiResource;
@@ -20,9 +21,8 @@ class UserController extends Controller
             ->when($request->string('search')->trim()->toString(), fn ($query, string $search) => $query->where(
                 fn ($query) => $query->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"),
             ))
-            ->when($request->string('role')->toString(), fn ($query, string $role) => $query->role($role))
-            ->latest('id')
-            ->paginate(min($request->integer('per_page', 15), 100));
+            ->when($request->enum('role', Role::class), fn ($query, Role $role) => $query->role($role->value))
+            ->latest('id');
 
         return $this->paginated($users, UserResource::class);
     }

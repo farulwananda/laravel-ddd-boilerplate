@@ -6,10 +6,11 @@ use App\Modules\Auth\Contracts\AuthPermission;
 use App\Modules\Catalog\Contracts\CatalogPermission;
 use App\Modules\Order\Contracts\OrderPermission;
 use App\Modules\Payment\Contracts\PaymentPermission;
+use BackedEnum;
 
 /**
- * Backoffice roles. Customers have no role. Code checks permissions, never roles,
- * except for the super admin bypass in Gate::before.
+ * Backoffice roles. Customers have no role. Code checks permissions, never roles; the super admin differs from an
+ * admin only in who may grant or take away the super admin role (AssignRolesAction).
  */
 enum Role: string
 {
@@ -19,8 +20,6 @@ enum Role: string
     case Support = 'support';
 
     /**
-     * Every permission the application knows, one enum per module.
-     *
      * @return list<string>
      */
     public static function allPermissions(): array
@@ -34,15 +33,12 @@ enum Role: string
     }
 
     /**
-     * Permissions granted to the role. The super admin gets none here: Gate::before allows it everything.
-     *
      * @return list<string>
      */
     public function permissions(): array
     {
         return match ($this) {
-            self::SuperAdmin => [],
-            self::Admin => self::allPermissions(),
+            self::SuperAdmin, self::Admin => self::allPermissions(),
             self::CatalogManager => self::values([
                 AuthPermission::AccessBackoffice,
                 CatalogPermission::View,
@@ -59,11 +55,11 @@ enum Role: string
     }
 
     /**
-     * @param  list<AuthPermission|CatalogPermission|OrderPermission|PaymentPermission>  $permissions
+     * @param  list<BackedEnum>  $permissions
      * @return list<string>
      */
     private static function values(array $permissions): array
     {
-        return array_map(fn (AuthPermission|CatalogPermission|OrderPermission|PaymentPermission $permission): string => $permission->value, $permissions);
+        return array_map(fn (BackedEnum $permission): string => (string) $permission->value, $permissions);
     }
 }

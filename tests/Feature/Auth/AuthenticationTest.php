@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Auth\Domain\Enums\TokenAbility;
 use App\Modules\Auth\Domain\Models\User;
 
 it('registers a user and returns an API token', function () {
@@ -54,7 +55,7 @@ it('rejects a wrong password', function () {
 
 it('returns the current user for an access token', function () {
     $user = User::factory()->create();
-    $token = $user->createToken('web', ['access'])->plainTextToken;
+    $token = $user->createToken('web', [TokenAbility::Access->value])->plainTextToken;
 
     $this->withToken($token)->getJson('/api/v1/auth/me')
         ->assertOk()
