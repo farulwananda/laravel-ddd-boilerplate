@@ -29,11 +29,12 @@ Backend-only API boilerplate in a modular DDD structure: auth (register, login, 
 
 ## API responses
 
-- Every response uses the envelope `{code, success, message, data?, meta?, server_time}`. Return `ApiResource::make(['data' => XResource::make(...)])`, `$this->paginated($page, XResource::class)` for lists (`meta`: `current_page`, `last_page`, `per_page`, `total`), and `ApiResource::make(null)->message(...)` when there is no body. Use `->status(201)` for creates; never `response()->json()` or `noContent()`.
+- Every response uses the envelope `{code, success, message, data?, meta?, server_time}`. Return `ApiResource::make(['data' => XResource::make(...)])`, `$this->paginated($query, XResource::class)` for lists (`meta`: `current_page`, `last_page`, `per_page`, `total`), and `ApiResource::make(null)->message(...)` when there is no body. Use `->status(201)` for creates; never `response()->json()` or `noContent()`.
 - Errors are rendered once in `ApiExceptionRenderer`: validation errors go under `data`; other errors answer the generic text of their status. To show the client a specific message, translate the domain exception into `ValidationException` or `ApiException` in the controller.
 - DOKU webhooks are the exception: they answer in DOKU's own format.
 - Messages are Indonesian (`APP_LOCALE=id`): every client-facing text goes through `__()` with a key in `lang/id/*.php` (`api`, `validation`, `enums`, `mail`), and every validated field has a name in `validation.attributes`. `tests/Feature/IndonesianMessagesTest.php` fails on a missing key, an unnamed field or an English literal.
-- Middleware (`bootstrap/app.php`): global `SecurityHeaders`, `EnsureTrustedHost` (`APP_TRUSTED_HOSTS`), `EnsureCorsOrigin` (`CORS_ALLOWED_ORIGINS`); `NormalizeBooleanInput` on the `api` group (`is_*`/`has_*` become booleans). Client and Backoffice channels require the `X-Api-Key` header (`private.api`, `API_KEY`); webhooks don't.
+- Middleware (`bootstrap/app.php`): global `SecurityHeaders`, `EnsureTrustedHost` (`APP_TRUSTED_HOSTS`), `EnsureCorsOrigin` (`CORS_ALLOWED_ORIGINS`); `NormalizeInput` on the `api` group, before route binding: ULID route parameters and `id`/`*_id` fields are lowercased (so code compares public ids exactly and never lowercases them itself), and `is_*`/`has_*` fields become booleans. Client and Backoffice channels require the `X-Api-Key` header (`private.api`, `API_KEY`); webhooks don't.
+- Routes that need a signed-in user use `AuthMiddleware::ACCESS_TOKEN` (access tokens only; the Auth module registers it). The base controller's `paginated()` owns `page`/`per_page` (1–100, default 15).
 - A `POST` that creates money-related records (orders, payments) uses the `idempotency` middleware: the same `Idempotency-Key` replays the stored response with `Idempotent-Replayed: true`.
 - IDs: a model the API shows uses `App\Shared\Domain\HasPublicId` (a lowercase ULID `public_id` column, `$table->ulid('public_id')->unique()`). Routes, request fields and resources use only `public_id` (resources output it as `id`); the numeric `id` stays internal for foreign keys and module contracts. A reference to another module's record stores that record's public id next to the foreign key on create (e.g. `order_items.product_public_id`), so no module reads another module's tables to show it.
 
@@ -41,6 +42,7 @@ Backend-only API boilerplate in a modular DDD structure: auth (register, login, 
 
 - Laravel 13, PHP 8.3+, Sanctum (access and refresh tokens), Socialite, spatie/laravel-permission, Pest. MySQL (local via DBngin; tests use SQLite in memory), Herd: http://laravel-ddd-boilerplate.test
 - Tests: `composer test` · Static analysis: `composer analyse` (Larastan level 8; fix findings, no baseline or ignores) · Format: `vendor/bin/pint --dirty --format agent`
+- Roles and permissions live in the `Role` enum; `auth:sync-roles` writes them to the database and runs on every deploy (and in the seeder). The super admin holds every permission like an admin; only it may grant or remove the super admin role.
 - Background work: the queue sends mail (e.g. `OrderPaid` → payment-success email) and the scheduler runs `orders:expire` (every minute, releases stock), `payments:check-pending` (every 5 minutes, asks DOKU) and daily prune jobs. Both must run in production.
 - Catalog changes and role changes are recorded with spatie/laravel-activitylog (`LogsActivity` on models, `activity()` in Actions). Mail can go through SMTP2GO (`MAIL_MAILER=smtp2go`, `SMTP2GO_API_KEY`; HTTP API transport in `app/Shared/Infrastructure/Mail`); files through S3 (`FILESYSTEM_DISK=s3`).
 - `.env.example`: Laravel's own keys stay at the top as Laravel ships them; every key this project adds goes below them in a `# ===` section per category.
@@ -57,6 +59,7 @@ Backend-only API boilerplate in a modular DDD structure: auth (register, login, 
 - A body after a blank line explains why and what changes in behaviour (not a file list); wrap at ~100 characters. Only a trivial change (typo, formatting) may skip it. A breaking API change adds `BREAKING CHANGE: ...` in the footer.
 - One commit per logical change; tests, migrations and docs for that change go in the same commit.
 - Commit only when asked; never commit `.env`, keys or other secrets.
+- No `Co-Authored-By` or other AI attribution trailers; the owner is the only author.
 
 ## Presentation PDFs
 
