@@ -16,9 +16,4 @@ class ApiException extends RuntimeException
     {
         parent::__construct($message, 0, $previous);
     }
-
-    public static function badGateway(string $message, ?Throwable $previous = null): self
-    {
-        return new self(502, $message, $previous);
-    }
 }

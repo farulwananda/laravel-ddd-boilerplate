@@ -58,3 +58,7 @@ it('keeps the retry header on throttled requests', function () {
     $this->postJson('/api/v1/auth/login')->assertTooManyRequests()
         ->assertJsonPath('code', 429)->assertHeader('Retry-After');
 });
+
+it('answers 401 in the envelope when a client without an Accept header has no token', function () {
+    $this->get('/api/v1/auth/me')->assertUnauthorized()->assertJsonPath('code', 401);
+});

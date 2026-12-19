@@ -2,6 +2,7 @@
 
 namespace App\Modules;
 
+use App\Modules\Auth\Contracts\AuthMiddleware;
 use App\Modules\Auth\Contracts\AuthPermission;
 use App\Shared\Http\Middleware\EnsureAppKey;
 use Illuminate\Support\Facades\Route;
@@ -45,7 +46,7 @@ abstract class ModuleServiceProvider extends ServiceProvider
             'Backoffice' => [
                 'prefix' => 'api/backoffice/v1',
                 'as' => 'backoffice.',
-                'middleware' => ['api', EnsureAppKey::ALIAS, 'auth.access', 'can:'.AuthPermission::AccessBackoffice->value],
+                'middleware' => ['api', EnsureAppKey::ALIAS, AuthMiddleware::ACCESS_TOKEN, 'can:'.AuthPermission::AccessBackoffice->value],
             ],
             'Webhooks' => ['prefix' => 'api/webhooks', 'as' => 'webhooks.', 'middleware' => ['api']],
         ];

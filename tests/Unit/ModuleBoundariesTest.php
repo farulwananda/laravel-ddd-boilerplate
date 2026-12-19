@@ -10,7 +10,8 @@ arch('the shared kernel does not depend on any module')
     ->expect('App\\Shared')
     ->not->toUse('App\\Modules');
 
-$modules = ['Auth', 'Catalog', 'Order', 'Payment'];
+$modules = array_map('basename', glob(dirname(__DIR__, 2).'/app/Modules/*', GLOB_ONLYDIR));
+$channels = ['Client', 'Backoffice', 'Webhooks'];
 $internals = ['Domain', 'Application', 'Infrastructure', 'Http', 'Console'];
 
 foreach ($modules as $module) {
@@ -30,13 +31,11 @@ foreach ($modules as $module) {
         ->expect("App\\Modules\\{$module}\\Domain")
         ->not->toUse(["App\\Modules\\{$module}\\Http", "App\\Modules\\{$module}\\Infrastructure", 'App\Shared\Http', 'Illuminate\Http']);
 
-    arch("{$module} HTTP channels do not share controllers, requests or resources")
-        ->expect("App\\Modules\\{$module}\\Http\\Client")
-        ->not->toUse(["App\\Modules\\{$module}\\Http\\Backoffice", "App\\Modules\\{$module}\\Http\\Webhooks"]);
-
-    arch("{$module} backoffice does not use the client channel")
-        ->expect("App\\Modules\\{$module}\\Http\\Backoffice")
-        ->not->toUse(["App\\Modules\\{$module}\\Http\\Client", "App\\Modules\\{$module}\\Http\\Webhooks"]);
+    foreach ($channels as $channel) {
+        arch("{$module} {$channel} channel does not share classes with the other channels")
+            ->expect("App\\Modules\\{$module}\\Http\\{$channel}")
+            ->not->toUse(array_map(fn (string $other): string => "App\\Modules\\{$module}\\Http\\{$other}", array_diff($channels, [$channel])));
+    }
 
     arch("{$module} actions are final and named *Action")
         ->expect("App\\Modules\\{$module}\\Application\\Actions")

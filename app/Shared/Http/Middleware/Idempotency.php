@@ -49,7 +49,6 @@ class Idempotency
         }
 
         try {
-            // Another request may have finished between the first look and taking the lock.
             if (($replay = $this->storedResponse($cacheKey, $signature)) !== null) {
                 return $replay;
             }

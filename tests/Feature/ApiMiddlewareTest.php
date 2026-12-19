@@ -2,6 +2,7 @@
 
 use App\Modules\Auth\Domain\Enums\Role;
 use App\Modules\Auth\Domain\Models\User;
+use App\Modules\Catalog\Domain\Models\Category;
 use App\Modules\Catalog\Domain\Models\Product;
 use App\Modules\Order\Domain\Models\Order;
 use App\Shared\Http\ApiHeaders;
@@ -53,6 +54,14 @@ it('reads "false" and "0" in an is_* query as a boolean', function () {
     $this->actingAsApi($admin)->getJson('/api/backoffice/v1/products?is_active=false')->assertOk()->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.is_active', false);
     $this->actingAsApi($admin)->getJson('/api/backoffice/v1/products?is_active=1')->assertJsonPath('data.0.is_active', true);
+});
+
+it('reads a text boolean in a JSON body as a boolean', function () {
+    $admin = User::factory()->withRole(Role::Admin)->create();
+
+    $this->actingAsApi($admin)->postJson('/api/backoffice/v1/products', [
+        'category_id' => Category::factory()->create()->public_id, 'name' => 'Teh Melati', 'price' => 25000, 'stock' => 3, 'is_active' => 'false',
+    ])->assertCreated()->assertJsonPath('data.is_active', false);
 });
 
 it('places an order once when the same Idempotency-Key is sent twice', function () {

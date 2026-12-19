@@ -14,7 +14,6 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
-        // Every client and backoffice route requires the app key (EnsureAppKey).
         $this->withHeader(ApiHeaders::API_KEY, (string) config('app.api_key'));
     }
 

@@ -2,24 +2,33 @@
 
 namespace App\Shared\Http;
 
-use Closure;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 abstract class Controller
 {
+    private const PER_PAGE = 15;
+
+    private const MAX_PER_PAGE = 100;
+
     /**
-     * Standard `{data, meta: {current_page, last_page, per_page, total, ...$meta}}` response for a page of a list.
+     * One page of a list as `{data, meta: {current_page, last_page, per_page, total}}`. The client picks the page with
+     * `page` and its size with `per_page` (1 to 100, default 15).
      *
-     * @param  LengthAwarePaginator<array-key, mixed>  $page
-     * @param  class-string<JsonResource>|Closure(array<array-key, mixed>): mixed  $data  the resource for each item, or a mapper from the page's items to `data`
-     * @param  array<string, mixed>  $meta
+     * @param  class-string<JsonResource>  $resource
      */
-    protected function paginated(LengthAwarePaginator $page, string|Closure $data, array $meta = []): ApiResource
+    protected function paginated(Builder $query, string $resource): ApiResource
     {
+        $page = $query->paginate(max(1, min(request()->integer('per_page', self::PER_PAGE), self::MAX_PER_PAGE)));
+
         return ApiResource::make([
-            'data' => $data instanceof Closure ? $data($page->items()) : $data::collection($page->items()),
-            'meta' => ApiResource::pageMeta($page) + $meta,
+            'data' => $resource::collection($page->items()),
+            'meta' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'per_page' => $page->perPage(),
+                'total' => $page->total(),
+            ],
         ]);
     }
 }

@@ -9,17 +9,6 @@ use InvalidArgumentException;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
-    public function register(): void
-    {
-        //
-    }
-
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
         Mail::extend('smtp2go', fn (array $config): Smtp2goTransport => new Smtp2goTransport(

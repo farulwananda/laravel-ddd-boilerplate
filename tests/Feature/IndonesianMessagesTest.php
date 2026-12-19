@@ -76,7 +76,6 @@ it('writes no English message literals for people from code', function () {
             if (! preg_match('/^[A-Z]\S*( +\S+)+/', $text) || ! preg_match($english, $text)) {
                 continue;
             }
-            // The function or class the literal is passed to.
             $depth = 0;
             $call = '';
             for ($j = $i - 1; $j >= 0 && $call === ''; $j--) {

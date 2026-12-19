@@ -20,6 +20,18 @@ it('finds a record by its public id in either case and not by its numeric key', 
     $this->getJson("/api/v1/products/{$product->id}")->assertNotFound();
 });
 
+it('accepts upper-case public ids in filters and path parameters', function () {
+    $product = Product::factory()->create();
+    $customer = User::factory()->create();
+    $order = Order::factory()->forCustomer($customer->id)->create();
+
+    $this->getJson('/api/v1/products?category_id='.strtoupper($product->category->public_id))->assertOk()->assertJsonCount(1, 'data');
+    useDokuSandbox();
+    fakeDoku(['responseCode' => '2004700', 'qrContent' => '00020101021226...']);
+    $this->actingAsApi($customer)->postJson('/api/v1/orders/'.strtoupper($order->public_id).'/payments', ['method' => 'qris'])
+        ->assertCreated()->assertJsonPath('data.order_id', $order->public_id);
+});
+
 it('copies the public ids of products and customers onto an order', function () {
     $customer = User::factory()->create();
     $product = Product::factory()->create(['stock' => 5]);

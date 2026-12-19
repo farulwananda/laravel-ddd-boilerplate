@@ -24,9 +24,4 @@ trait HasPublicId
     {
         return 'public_id';
     }
-
-    public function resolveRouteBindingQuery($query, $value, $field = null)
-    {
-        return parent::resolveRouteBindingQuery($query, is_string($value) ? strtolower($value) : $value, $field);
-    }
 }
