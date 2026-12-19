@@ -7,7 +7,6 @@ return [
     'order_status' => [
         'pending' => 'menunggu pembayaran',
         'paid' => 'dibayar',
-        'cancelled' => 'dibatalkan',
         'expired' => 'kedaluwarsa',
     ],
 ];

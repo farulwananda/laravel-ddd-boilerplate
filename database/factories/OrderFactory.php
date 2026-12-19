@@ -6,7 +6,6 @@ use App\Modules\Auth\Domain\Models\User;
 use App\Modules\Order\Domain\Enums\OrderStatus;
 use App\Modules\Order\Domain\Models\Order;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Str;
 
 /**
  * @extends Factory<Order>
@@ -23,7 +22,7 @@ class OrderFactory extends Factory
         return [
             'user_id' => User::factory(),
             'user_public_id' => fn (array $attributes): string => User::findOrFail($attributes['user_id'])->public_id,
-            'number' => 'ORD'.now()->format('ymd').Str::upper(Str::random(6)),
+            'number' => Order::newNumber(),
             'status' => OrderStatus::Pending,
             'total_amount' => fake()->numberBetween(10, 500) * 1000,
             'expires_at' => now()->addHour(),

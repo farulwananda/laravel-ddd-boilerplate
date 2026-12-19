@@ -42,7 +42,6 @@ final class ExpireOrdersAction
         return DB::transaction(function () use ($orderId): bool {
             $order = Order::with('items')->lockForUpdate()->find($orderId);
 
-            // Paid or changed since the query ran.
             if ($order === null || $order->status !== OrderStatus::Pending) {
                 return false;
             }

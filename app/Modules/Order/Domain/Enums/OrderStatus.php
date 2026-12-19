@@ -6,7 +6,6 @@ enum OrderStatus: string
 {
     case Pending = 'pending';
     case Paid = 'paid';
-    case Cancelled = 'cancelled';
     case Expired = 'expired';
 
     public function label(): string

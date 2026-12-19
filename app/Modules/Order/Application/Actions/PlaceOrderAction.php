@@ -9,7 +9,6 @@ use App\Modules\Order\Application\Data\OrderLineData;
 use App\Modules\Order\Domain\Enums\OrderStatus;
 use App\Modules\Order\Domain\Models\Order;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 final class PlaceOrderAction
 {
@@ -30,8 +29,7 @@ final class PlaceOrderAction
         $quantitiesByProductId = [];
 
         foreach ($lines as $line) {
-            $productId = strtolower($line->productId);
-            $quantitiesByProductId[$productId] = ($quantitiesByProductId[$productId] ?? 0) + $line->quantity;
+            $quantitiesByProductId[$line->productId] = ($quantitiesByProductId[$line->productId] ?? 0) + $line->quantity;
         }
 
         $customer = $this->customers->find($customerId);
@@ -56,7 +54,7 @@ final class PlaceOrderAction
             $order = Order::create([
                 'user_id' => $customer->id,
                 'user_public_id' => $customer->publicId,
-                'number' => 'ORD'.now()->format('ymd').Str::upper(Str::random(6)),
+                'number' => Order::newNumber(),
                 'status' => OrderStatus::Pending,
                 'total_amount' => array_sum(array_column($items, 'subtotal')),
                 'expires_at' => now()->addMinutes((int) config('orders.payment_window_minutes')),

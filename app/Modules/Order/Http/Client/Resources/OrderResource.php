@@ -19,7 +19,7 @@ class OrderResource extends JsonResource
         return [
             'id' => $this->public_id,
             'number' => $this->number,
-            'status' => $this->status->value,
+            'status' => $this->currentStatus()->value,
             'total_amount' => $this->total_amount,
             'paid_at' => $this->paid_at?->toIso8601String(),
             'items' => OrderItemResource::collection($this->whenLoaded('items')),

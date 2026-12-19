@@ -18,11 +18,10 @@ class OrderController extends Controller
     {
         $orders = Order::query()
             ->withCount('items')
-            ->when($request->enum('status', OrderStatus::class), fn ($query, OrderStatus $status) => $query->where('status', $status))
-            ->when($request->string('user_id')->lower()->toString(), fn ($query, string $userId) => $query->where('user_public_id', $userId))
+            ->when($request->enum('status', OrderStatus::class), fn ($query, OrderStatus $status) => $query->whereCurrentStatus($status))
+            ->when($request->string('user_id')->toString(), fn ($query, string $userId) => $query->where('user_public_id', $userId))
             ->when($request->string('search')->trim()->toString(), fn ($query, string $search) => $query->where('number', 'like', "%{$search}%"))
-            ->latest('id')
-            ->paginate(min($request->integer('per_page', 15), 100));
+            ->latest('id');
 
         return $this->paginated($orders, OrderResource::class);
     }

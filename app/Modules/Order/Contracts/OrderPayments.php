@@ -8,8 +8,6 @@ namespace App\Modules\Order\Contracts;
 interface OrderPayments
 {
     /**
-     * Get an order of the given customer that can still be paid.
-     *
      * @throws OrderNotPayable
      */
     public function payableOrder(string $orderPublicId, int $customerId): PayableOrder;

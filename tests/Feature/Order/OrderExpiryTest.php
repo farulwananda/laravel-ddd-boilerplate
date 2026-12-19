@@ -7,6 +7,8 @@ use App\Modules\Order\Domain\Models\Order;
 use App\Modules\Payment\Domain\Enums\PaymentStatus;
 use App\Modules\Payment\Domain\Models\Payment;
 
+beforeEach(fn () => config(['orders.payment_window_minutes' => 60, 'orders.expiry_grace_minutes' => 5]));
+
 it('gives a new order a payment deadline', function () {
     $product = Product::factory()->create(['stock' => 5]);
 
@@ -48,4 +50,12 @@ it('refuses to start a payment for an order past its deadline', function () {
         ->postJson("/api/v1/orders/{$order->public_id}/payments", ['method' => 'qris'])
         ->assertUnprocessable()
         ->assertJsonPath('data.order.0', "Pesanan {$order->number} sudah kedaluwarsa dan tidak bisa dibayar.");
+});
+
+it('shows an order past its deadline as expired before orders:expire records it', function () {
+    $customer = User::factory()->create();
+    $order = Order::factory()->forCustomer($customer->id)->expired()->create();
+
+    expect($order->status)->toBe(OrderStatus::Pending);
+    $this->actingAsApi($customer)->getJson("/api/v1/orders/{$order->public_id}")->assertJsonPath('data.status', 'expired');
 });

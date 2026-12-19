@@ -19,10 +19,7 @@ class OrderController extends Controller
 {
     public function index(#[CurrentUser] Authenticatable $customer): ApiResource
     {
-        return $this->paginated(
-            Order::where('user_id', $customer->getAuthIdentifier())->latest('id')->paginate(15),
-            OrderResource::class,
-        );
+        return $this->paginated(Order::where('user_id', $customer->getAuthIdentifier())->latest('id'), OrderResource::class);
     }
 
     public function show(Order $order): ApiResource

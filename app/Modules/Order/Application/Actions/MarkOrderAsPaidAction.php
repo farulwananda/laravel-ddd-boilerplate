@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Log;
 final class MarkOrderAsPaidAction
 {
     /**
-     * Idempotent: a paid or cancelled order is left as it is. An expired order is still marked paid, since the
+     * Idempotent: a paid order is left as it is. An expired order is still marked paid, since the
      * customer has paid, but its stock was already released, so it is logged for staff to check.
      */
     public function execute(int $orderId): void
@@ -19,7 +19,7 @@ final class MarkOrderAsPaidAction
         $paid = DB::transaction(function () use ($orderId): bool {
             $order = Order::lockForUpdate()->findOrFail($orderId);
 
-            if (! in_array($order->status, [OrderStatus::Pending, OrderStatus::Expired], true)) {
+            if ($order->status === OrderStatus::Paid) {
                 return false;
             }
 
