@@ -2,7 +2,6 @@
 
 namespace App\Modules\Catalog\Http\Backoffice\Controllers;
 
-use App\Modules\Catalog\Application\Actions\SaveProductAction;
 use App\Modules\Catalog\Domain\Models\Product;
 use App\Modules\Catalog\Http\Backoffice\Requests\ProductRequest;
 use App\Modules\Catalog\Http\Backoffice\Resources\ProductResource;
@@ -20,11 +19,10 @@ class ProductController extends Controller
     {
         $products = Product::query()
             ->with('category')
-            ->when($request->string('category_id')->lower()->toString(), fn ($query, string $categoryId) => $query->whereRelation('category', 'public_id', $categoryId))
+            ->when($request->string('category_id')->toString(), fn ($query, string $categoryId) => $query->whereRelation('category', 'public_id', $categoryId))
             ->when($request->has('is_active'), fn ($query) => $query->where('is_active', $request->boolean('is_active')))
             ->when($request->string('search')->trim()->toString(), fn ($query, string $search) => $query->where('name', 'like', "%{$search}%"))
-            ->latest('id')
-            ->paginate(min($request->integer('per_page', 15), 100));
+            ->latest('id');
 
         return $this->paginated($products, ProductResource::class);
     }
@@ -34,16 +32,18 @@ class ProductController extends Controller
         return ApiResource::make(['data' => ProductResource::make($product->load('category'))]);
     }
 
-    public function store(ProductRequest $request, SaveProductAction $saveProduct): ApiResource
+    public function store(ProductRequest $request): ApiResource
     {
-        return ApiResource::make(['data' => ProductResource::make($saveProduct->execute($request->toData())->load('category'))])
+        return ApiResource::make(['data' => ProductResource::make(Product::create($request->productAttributes())->load('category'))])
             ->status(Response::HTTP_CREATED)
             ->message(__('api.catalog.product_created'));
     }
 
-    public function update(ProductRequest $request, Product $product, SaveProductAction $saveProduct): ApiResource
+    public function update(ProductRequest $request, Product $product): ApiResource
     {
-        return ApiResource::make(['data' => ProductResource::make($saveProduct->execute($request->toData(), $product)->load('category'))])
+        $product->update($request->productAttributes());
+
+        return ApiResource::make(['data' => ProductResource::make($product->load('category'))])
             ->message(__('api.catalog.product_updated'));
     }
 

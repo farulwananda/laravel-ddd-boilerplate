@@ -5,7 +5,6 @@ namespace Database\Seeders;
 use App\Modules\Catalog\Domain\Models\Category;
 use App\Modules\Catalog\Domain\Models\Product;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Str;
 
 class CatalogSeeder extends Seeder
 {
@@ -18,12 +17,11 @@ class CatalogSeeder extends Seeder
         ];
 
         foreach ($catalog as $categoryName => $products) {
-            $category = Category::create(['name' => $categoryName, 'slug' => Str::slug($categoryName)]);
+            $category = Category::create(['name' => $categoryName]);
 
             foreach ($products as [$name, $price]) {
                 Product::factory()->for($category)->create([
                     'name' => $name,
-                    'slug' => Str::slug($name),
                     'price' => $price,
                 ]);
             }

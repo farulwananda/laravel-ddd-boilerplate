@@ -18,18 +18,17 @@ class ProductController extends Controller
         $products = Product::query()
             ->active()
             ->with('category')
-            ->when($request->string('category_id')->lower()->toString(), fn ($query, string $categoryId) => $query->whereRelation('category', 'public_id', $categoryId))
+            ->when($request->string('category_id')->toString(), fn ($query, string $categoryId) => $query->whereRelation('category', 'public_id', $categoryId))
             ->when($request->string('search')->trim()->toString(), fn ($query, string $search) => $query->where('name', 'like', "%{$search}%"))
-            ->latest('id')
-            ->paginate(min($request->integer('per_page', 15), 100));
+            ->latest('id');
 
         return $this->paginated($products, ProductResource::class);
     }
 
-    public function show(Product $product): ApiResource
+    public function show(string $product): ApiResource
     {
-        abort_unless($product->is_active, 404);
-
-        return ApiResource::make(['data' => ProductResource::make($product->load('category'))]);
+        return ApiResource::make(['data' => ProductResource::make(
+            Product::query()->active()->with('category')->where('public_id', $product)->firstOrFail(),
+        )]);
     }
 }

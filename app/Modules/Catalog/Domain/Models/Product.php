@@ -8,26 +8,21 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Spatie\Activitylog\Models\Concerns\LogsActivity;
-use Spatie\Activitylog\Support\LogOptions;
+use Illuminate\Support\Str;
 
-#[Fillable(['category_id', 'name', 'slug', 'description', 'price', 'stock', 'is_active'])]
+#[Fillable(['category_id', 'name', 'description', 'price', 'stock', 'is_active'])]
 #[UseFactory(ProductFactory::class)]
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
-    use HasFactory, HasPublicId, LogsActivity;
+    use HasFactory, HasPublicId, LogsCatalogChanges;
 
-    /**
-     * Staff changes to the catalog are kept in the activity log (who changed which fields, from what to what).
-     */
-    public function getActivitylogOptions(): LogOptions
-    {
-        return LogOptions::defaults()->useLogName('catalog')->logFillable()->logOnlyDirty()->dontLogEmptyChanges();
-    }
+    /** A new product is on sale unless created hidden. */
+    protected $attributes = ['is_active' => true];
 
     /**
      * @return array<string, string>
@@ -39,6 +34,20 @@ class Product extends Model
             'stock' => 'integer',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * The slug is made from the first name and kept on rename, so product links stay valid; the suffix keeps
+     * products with the same name apart.
+     *
+     * @return Attribute<string, string>
+     */
+    protected function name(): Attribute
+    {
+        return Attribute::set(fn (string $value, array $attributes): array => [
+            'name' => $value,
+            'slug' => $attributes['slug'] ?? ltrim(Str::slug($value).'-'.Str::lower(Str::random(6)), '-'),
+        ]);
     }
 
     /**

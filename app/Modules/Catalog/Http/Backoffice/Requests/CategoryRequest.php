@@ -2,8 +2,9 @@
 
 namespace App\Modules\Catalog\Http\Backoffice\Requests;
 
+use App\Modules\Catalog\Domain\Models\Category;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class CategoryRequest extends FormRequest
 {
@@ -13,7 +14,23 @@ class CategoryRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255', Rule::unique('categories', 'name')->ignore($this->route('category'))],
+            'name' => ['bail', 'required', 'string', 'max:255', $this->uniqueSlug(...)],
         ];
+    }
+
+    /**
+     * Names that differ only in punctuation or case ("Kopi & Susu", "kopi susu") make the same slug, which must be
+     * unique.
+     */
+    private function uniqueSlug(string $attribute, mixed $value, Closure $fail): void
+    {
+        $category = $this->route('category');
+        $taken = Category::where('slug', Category::slugFor((string) $value))
+            ->when($category instanceof Category ? $category->getKey() : null, fn ($query, int $id) => $query->whereKeyNot($id))
+            ->exists();
+
+        if ($taken) {
+            $fail('validation.unique')->translate();
+        }
     }
 }

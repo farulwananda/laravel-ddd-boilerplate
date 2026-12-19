@@ -24,7 +24,6 @@ class ProductFactory extends Factory
         return [
             'category_id' => Category::factory(),
             'name' => $name,
-            'slug' => Str::slug($name).'-'.Str::lower(Str::random(6)),
             'description' => fake()->sentence(),
             'price' => fake()->numberBetween(10, 500) * 1000,
             'stock' => fake()->numberBetween(5, 50),

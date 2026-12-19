@@ -6,25 +6,33 @@ use App\Shared\Domain\HasPublicId;
 use Database\Factories\CategoryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Spatie\Activitylog\Models\Concerns\LogsActivity;
-use Spatie\Activitylog\Support\LogOptions;
+use Illuminate\Support\Str;
 
-#[Fillable(['name', 'slug'])]
+#[Fillable(['name'])]
 #[UseFactory(CategoryFactory::class)]
 class Category extends Model
 {
     /** @use HasFactory<CategoryFactory> */
-    use HasFactory, HasPublicId, LogsActivity;
+    use HasFactory, HasPublicId, LogsCatalogChanges;
 
     /**
-     * Staff changes to the catalog are kept in the activity log (who changed which fields, from what to what).
+     * @return Attribute<string, string>
      */
-    public function getActivitylogOptions(): LogOptions
+    protected function name(): Attribute
     {
-        return LogOptions::defaults()->useLogName('catalog')->logFillable()->logOnlyDirty()->dontLogEmptyChanges();
+        return Attribute::set(fn (string $value): array => ['name' => $value, 'slug' => self::slugFor($value)]);
+    }
+
+    /**
+     * A name with no letters or digits ("!!!") gets a random slug, so it neither ends up empty nor clashes.
+     */
+    public static function slugFor(string $name): string
+    {
+        return Str::slug($name) ?: Str::lower(Str::random(8));
     }
 
     /**

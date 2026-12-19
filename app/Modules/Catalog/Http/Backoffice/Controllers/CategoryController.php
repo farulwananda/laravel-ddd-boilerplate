@@ -2,7 +2,6 @@
 
 namespace App\Modules\Catalog\Http\Backoffice\Controllers;
 
-use App\Modules\Catalog\Application\Actions\SaveCategoryAction;
 use App\Modules\Catalog\Domain\Models\Category;
 use App\Modules\Catalog\Http\Backoffice\Requests\CategoryRequest;
 use App\Modules\Catalog\Http\Backoffice\Resources\CategoryResource;
@@ -23,16 +22,18 @@ class CategoryController extends Controller
         return ApiResource::make(['data' => CategoryResource::make($category->loadCount('products'))]);
     }
 
-    public function store(CategoryRequest $request, SaveCategoryAction $saveCategory): ApiResource
+    public function store(CategoryRequest $request): ApiResource
     {
-        return ApiResource::make(['data' => CategoryResource::make($saveCategory->execute($request->string('name')->toString()))])
+        return ApiResource::make(['data' => CategoryResource::make(Category::create($request->validated()))])
             ->status(Response::HTTP_CREATED)
             ->message(__('api.catalog.category_created'));
     }
 
-    public function update(CategoryRequest $request, Category $category, SaveCategoryAction $saveCategory): ApiResource
+    public function update(CategoryRequest $request, Category $category): ApiResource
     {
-        return ApiResource::make(['data' => CategoryResource::make($saveCategory->execute($request->string('name')->toString(), $category))])
+        $category->update($request->validated());
+
+        return ApiResource::make(['data' => CategoryResource::make($category)])
             ->message(__('api.catalog.category_updated'));
     }
 

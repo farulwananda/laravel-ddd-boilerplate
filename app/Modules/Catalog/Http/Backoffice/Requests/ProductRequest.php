@@ -2,7 +2,6 @@
 
 namespace App\Modules\Catalog\Http\Backoffice\Requests;
 
-use App\Modules\Catalog\Application\Data\ProductData;
 use App\Modules\Catalog\Domain\Models\Category;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -23,15 +22,16 @@ class ProductRequest extends FormRequest
         ];
     }
 
-    public function toData(): ProductData
+    /**
+     * The product's attributes, with the category's public id turned into its key.
+     *
+     * @return array<string, mixed>
+     */
+    public function productAttributes(): array
     {
-        return new ProductData(
-            categoryId: Category::where('public_id', strtolower($this->string('category_id')))->value('id'),
-            name: $this->string('name')->toString(),
-            description: $this->input('description'),
-            price: $this->integer('price'),
-            stock: $this->integer('stock'),
-            isActive: $this->boolean('is_active', true),
-        );
+        return [
+            ...$this->safe()->except('category_id'),
+            'category_id' => Category::where('public_id', $this->validated('category_id'))->value('id'),
+        ];
     }
 }

@@ -45,3 +45,46 @@ it('lets an admin create a category and refuses to delete one with products', fu
 
     $this->actingAsApi($admin)->deleteJson("/api/backoffice/v1/categories/{$categoryId}")->assertUnprocessable();
 });
+
+it('renames a category slug with its name but keeps a product slug, so product links stay valid', function () {
+    $admin = User::factory()->withRole(Role::Admin)->create();
+    $category = Category::factory()->create(['name' => 'Kopi']);
+    $product = Product::factory()->for($category)->create(['name' => 'Kopi Gayo']);
+    $productSlug = $product->slug;
+
+    $this->actingAsApi($admin)->putJson("/api/backoffice/v1/categories/{$category->public_id}", ['name' => 'Kopi Nusantara'])
+        ->assertJsonPath('data.slug', 'kopi-nusantara');
+    $this->actingAsApi($admin)->putJson("/api/backoffice/v1/products/{$product->public_id}", [
+        'category_id' => $category->public_id, 'name' => 'Kopi Gayo Premium', 'price' => 90000, 'stock' => 5,
+    ])->assertOk()->assertJsonPath('data.slug', $productSlug);
+
+    expect($productSlug)->toStartWith('kopi-gayo-');
+});
+
+it('keeps a hidden product hidden when an edit does not send is_active', function () {
+    $admin = User::factory()->withRole(Role::Admin)->create();
+    $product = Product::factory()->inactive()->create();
+
+    $this->actingAsApi($admin)->putJson("/api/backoffice/v1/products/{$product->public_id}", [
+        'category_id' => $product->category->public_id, 'name' => $product->name, 'price' => 5000, 'stock' => 1,
+    ])->assertOk()->assertJsonPath('data.is_active', false);
+});
+
+it('refuses a category name that makes the same slug as another category', function () {
+    $admin = User::factory()->withRole(Role::Admin)->create();
+    Category::factory()->create(['name' => 'Kopi Susu']);
+
+    $this->actingAsApi($admin)->postJson('/api/backoffice/v1/categories', ['name' => 'Kopi & Susu'])
+        ->assertUnprocessable()->assertJsonValidationErrors('name', 'data');
+});
+
+it('answers 422 for a category name that is not text, and still slugs a name without letters', function () {
+    $admin = User::factory()->withRole(Role::Admin)->create();
+
+    $this->actingAsApi($admin)->postJson('/api/backoffice/v1/categories', ['name' => ['Kopi']])->assertUnprocessable();
+    $this->actingAsApi($admin)->postJson('/api/backoffice/v1/categories', ['name' => '!!!'])->assertCreated();
+    $this->actingAsApi($admin)->postJson('/api/backoffice/v1/categories', ['name' => '???'])->assertCreated();
+
+    expect(Category::pluck('slug')->all())->each->toMatch('/^[a-z0-9]+(-[a-z0-9]+)*$/')
+        ->and(Product::factory()->create(['name' => '!!!'])->slug)->toMatch('/^[a-z0-9]+$/');
+});
