@@ -27,7 +27,7 @@ final class DeliverMessage implements ShouldQueue
         $message = $outbox->restore(OutboxMessage::query()->where('message_id', $this->messageId)->firstOrFail());
 
         DB::transaction(function () use ($message): void {
-            $first = ProcessedMessage::query()->insertOrIgnore(['consumer' => $this->handler, 'message_id' => $this->messageId, 'processed_at' => now()]);
+            $first = ProcessedMessage::query()->insertOrIgnore(['consumer' => $this->handler::consumer(), 'message_id' => $this->messageId, 'processed_at' => now()]);
 
             if ($first === 1) {
                 app($this->handler)->handle($message);

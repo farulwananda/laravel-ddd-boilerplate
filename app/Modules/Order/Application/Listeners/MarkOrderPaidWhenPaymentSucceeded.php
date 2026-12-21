@@ -12,6 +12,11 @@ final class MarkOrderPaidWhenPaymentSucceeded implements MessageHandler
 {
     public function __construct(private MarkOrderAsPaidAction $markPaid) {}
 
+    public static function consumer(): string
+    {
+        return 'order.mark-paid';
+    }
+
     public function handle(Message $message): void
     {
         $message instanceof PaymentSucceeded || throw new LogicException('Subscribe this handler to '.PaymentSucceeded::name().'.');

@@ -9,5 +9,11 @@ namespace App\Shared\Messaging;
  */
 interface MessageHandler
 {
+    /**
+     * The name this handler records in `processed_messages`, `<module>.<action>` (e.g. `order.mark-paid`): fixed, and
+     * the same in every language, so a port of the module picks up where this one left off.
+     */
+    public static function consumer(): string;
+
     public function handle(Message $message): void;
 }

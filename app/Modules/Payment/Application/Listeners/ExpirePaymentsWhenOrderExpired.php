@@ -11,6 +11,11 @@ use LogicException;
 
 final class ExpirePaymentsWhenOrderExpired implements MessageHandler
 {
+    public static function consumer(): string
+    {
+        return 'payment.expire-pending';
+    }
+
     public function handle(Message $message): void
     {
         $message instanceof OrderExpired || throw new LogicException('Subscribe this handler to '.OrderExpired::name().'.');

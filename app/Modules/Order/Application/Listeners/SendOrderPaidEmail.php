@@ -18,6 +18,11 @@ final class SendOrderPaidEmail implements MessageHandler
 {
     public function __construct(private CustomerDirectory $customers) {}
 
+    public static function consumer(): string
+    {
+        return 'order.send-paid-email';
+    }
+
     public function handle(Message $message): void
     {
         $message instanceof OrderPaid || throw new LogicException('Subscribe this handler to '.OrderPaid::name().'.');

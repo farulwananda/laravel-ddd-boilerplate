@@ -12,6 +12,11 @@ final class ReleaseStockWhenOrderExpired implements MessageHandler
 {
     public function __construct(private ProductCatalog $catalog) {}
 
+    public static function consumer(): string
+    {
+        return 'catalog.release-stock';
+    }
+
     public function handle(Message $message): void
     {
         $message instanceof OrderExpired || throw new LogicException('Subscribe this handler to '.OrderExpired::name().'.');

@@ -52,7 +52,7 @@ it('handles a message once even when it is relayed again', function () {
     $this->artisan('messages:relay')->assertSuccessful();
 
     Mail::assertSentCount(1);
-    expect(ProcessedMessage::query()->count())->toBe(2);
+    expect(ProcessedMessage::query()->orderBy('consumer')->pluck('consumer')->all())->toBe(['order.mark-paid', 'order.send-paid-email']);
 });
 
 it('relays a message the commit could not hand over on the next run', function () {
