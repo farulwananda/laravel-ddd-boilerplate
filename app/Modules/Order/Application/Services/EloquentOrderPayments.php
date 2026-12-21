@@ -21,6 +21,6 @@ final class EloquentOrderPayments implements OrderPayments
             ]));
         }
 
-        return new PayableOrder($order->id, $order->public_id, $order->number, $order->total_amount, $order->expires_at->toImmutable());
+        return new PayableOrder($order->id, $order->public_id, $order->number, $order->total_amount, $order->expires_at->toIso8601String());
     }
 }

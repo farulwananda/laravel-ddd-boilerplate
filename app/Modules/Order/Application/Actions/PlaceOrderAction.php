@@ -4,11 +4,13 @@ namespace App\Modules\Order\Application\Actions;
 
 use App\Modules\Auth\Contracts\CustomerDirectory;
 use App\Modules\Catalog\Contracts\ProductCatalog;
+use App\Modules\Catalog\Contracts\ProductSnapshot;
 use App\Modules\Catalog\Contracts\ProductUnavailable;
 use App\Modules\Order\Application\Data\OrderLineData;
 use App\Modules\Order\Domain\Enums\OrderStatus;
 use App\Modules\Order\Domain\Models\Order;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 final class PlaceOrderAction
 {
@@ -18,7 +20,8 @@ final class PlaceOrderAction
     ) {}
 
     /**
-     * Reserve stock and create a pending order with price snapshots.
+     * Reserve stock, then create a pending order with price snapshots. Catalog reserves in its own transaction (no
+     * transaction spans two modules), so an order that cannot be created gives the stock back.
      *
      * @param  list<OrderLineData>  $lines
      *
@@ -34,9 +37,24 @@ final class PlaceOrderAction
 
         $customer = $this->customers->find($customerId);
 
-        return DB::transaction(function () use ($customer, $quantitiesByProductId): Order {
-            $products = $this->catalog->reserveStock($quantitiesByProductId);
+        $products = $this->catalog->reserveStock($quantitiesByProductId);
 
+        try {
+            return $this->create($customer->id, $customer->publicId, $quantitiesByProductId, $products);
+        } catch (Throwable $exception) {
+            $this->catalog->releaseStock($quantitiesByProductId);
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * @param  array<string, int>  $quantitiesByProductId
+     * @param  array<string, ProductSnapshot>  $products
+     */
+    private function create(int $customerId, string $customerPublicId, array $quantitiesByProductId, array $products): Order
+    {
+        return DB::transaction(function () use ($customerId, $customerPublicId, $quantitiesByProductId, $products): Order {
             $items = [];
 
             foreach ($quantitiesByProductId as $productId => $quantity) {
@@ -52,8 +70,8 @@ final class PlaceOrderAction
             }
 
             $order = Order::create([
-                'user_id' => $customer->id,
-                'user_public_id' => $customer->publicId,
+                'user_id' => $customerId,
+                'user_public_id' => $customerPublicId,
                 'number' => Order::newNumber(),
                 'status' => OrderStatus::Pending,
                 'total_amount' => array_sum(array_column($items, 'subtotal')),

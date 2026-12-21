@@ -56,3 +56,14 @@ it('shows an order only to its owner', function () {
     $this->actingAsApi($owner)->getJson("/api/v1/orders/{$order->public_id}")->assertOk();
     $this->actingAsApi(User::factory()->create())->getJson("/api/v1/orders/{$order->public_id}")->assertForbidden();
 });
+
+it('gives the reserved stock back when the order cannot be created', function () {
+    $coffee = Product::factory()->create(['stock' => 10]);
+    Order::creating(fn () => throw new RuntimeException('database down'));
+
+    expect(fn () => $this->withoutExceptionHandling()->actingAsApi(User::factory()->create())
+        ->postJson('/api/v1/orders', ['items' => [['product_id' => $coffee->public_id, 'quantity' => 3]]]))
+        ->toThrow(RuntimeException::class, 'database down');
+
+    expect($coffee->fresh()->stock)->toBe(10);
+});

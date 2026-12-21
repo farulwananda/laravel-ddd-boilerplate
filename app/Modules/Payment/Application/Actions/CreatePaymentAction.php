@@ -13,6 +13,7 @@ use App\Modules\Payment\Domain\Enums\PaymentStatus;
 use App\Modules\Payment\Domain\Enums\VirtualAccountBank;
 use App\Modules\Payment\Domain\Exceptions\PaymentGatewayException;
 use App\Modules\Payment\Domain\Models\Payment;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use LogicException;
 
@@ -62,7 +63,7 @@ final class CreatePaymentAction
             'virtual_account_customer_number' => $customerNumber,
         ]);
 
-        $expiresAt = now()->addMinutes((int) config('services.doku.payment_expiry_minutes'))->min($order->expiresAt);
+        $expiresAt = now()->addMinutes((int) config('services.doku.payment_expiry_minutes'))->min(Carbon::parse($order->expiresAt));
 
         try {
             $instruction = match ($method) {

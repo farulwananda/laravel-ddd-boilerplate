@@ -20,10 +20,10 @@ Bersama untuk semua modul: envelope respons yang seragam, `X-Api-Key`, idempoten
 ```text
 app/Modules/<Modul>/                  satu modul bisnis (Auth, Catalog, Order, Payment)
   Contracts/                          permukaan publik: interface, DTO, dan izin yang boleh dipakai modul lain
-  Events/                             event yang boleh didengar modul lain
+  Events/                             pesan JSON berversi (order.paid.v1) yang boleh didengar modul lain
   Domain/                             Models/, Enums/, Policies/, Exceptions/ (tanpa HTTP)
   Application/                        Actions/ (use case), Data/ (DTO), Services/ (implementasi Contracts),
-                                      Listeners/, Mail/
+                                      Listeners/ (handler pesan), Mail/
   Http/Client/                        channel pelanggan  (/api/v1): Controllers/, Requests/, Resources/, routes.php
   Http/Backoffice/                    channel staf       (/api/backoffice/v1): idem
   Http/Webhooks/                      channel webhook    (/api/webhooks): idem
@@ -36,6 +36,8 @@ app/Shared/                           kernel bersama, tidak mengenal modul mana 
   Http/                               Controller dasar, ApiResource, envelope, renderer error
   Http/Middleware/                    app key, CORS, trusted host, idempotency, normalisasi input, security headers
   Domain/                             HasPublicId (public id ULID)
+  Messaging/                          outbox: Message, MessageHandler, relay dan pengiriman pesan antarmodul
+  Console/                            messages:relay
   Infrastructure/Mail/                transport mail SMTP2GO
 lang/id/                              semua teks untuk klien (api, validation, enums, mail)
 database/                             migrations/, factories/, seeders/
@@ -53,7 +55,7 @@ tests/                                Feature/ (tes HTTP) dan Unit/ModuleBoundar
 | Use case | `Application/Actions/` (`final`, nama `*Action`) | `Order/Application/Actions/PlaceOrderAction.php` |
 | Model dan aturan bisnis | `Domain/` | `Order/Domain/Models/Order.php` |
 | API untuk modul lain | interface di `Contracts/`, implementasi di `Application/Services/` | `Catalog/Contracts/ProductCatalog.php` |
-| Event dan listener | event di `Events/`, listener di `Application/Listeners/`, didaftarkan di service provider modul | `Order/Events/OrderPaid.php` |
+| Pesan dan handler | pesan (`Message`) di `Events/`, dicatat dengan `Outbox::record()` di transaksi yang mengubah data; handler (`MessageHandler`) di `Application/Listeners/`, didaftarkan dengan `Outbox::subscribe()` di service provider modul | `Order/Events/OrderPaid.php` |
 | Perintah dan jadwal | `Console/` + service provider modul | `Order/Console/ExpireOrdersCommand.php` |
 | Izin | `Contracts/<Modul>Permission.php`, peran di enum `Role` modul Auth | `Catalog/Contracts/CatalogPermission.php` |
 | Teks untuk klien | `lang/id/*.php`, dipanggil lewat `__()` | `lang/id/api.php` |
@@ -62,6 +64,15 @@ tests/                                Feature/ (tes HTTP) dan Unit/ModuleBoundar
 | Tes | `tests/Feature/<Modul>/` (Pest) | `tests/Feature/Order` |
 
 Modul lain hanya dipakai lewat `Contracts/` dan `Events/`-nya. `tests/Unit/ModuleBoundariesTest.php` memeriksa aturan ini.
+
+### Siap dipindah ke bahasa lain
+
+Batas modul dibuat cukup ketat supaya satu modul bisa ditulis ulang di bahasa lain (misalnya [versi Go](https://github.com/farulwananda/laravel-go-ddd-boilerplate) atau [Rust](https://github.com/farulwananda/laravel-rust-ddd-boilerplate)) dan dijalankan sebagai layanan sendiri tanpa mengubah modul lain:
+
+- **Satu arah, tanpa siklus.** Modul memanggil `Contracts` modul yang menjadi dependensinya (Payment → Order → Catalog, Auth) dan hanya mendengar balik lewat pesan. Pengecualian: enum `*Permission` yang dibaca Auth.
+- **Kontrak dan pesan berisi nilai sederhana**: string, int, bool, public id, waktu ISO-8601; bukan model Eloquent, Carbon, atau Collection.
+- **Tidak ada transaksi yang melintasi dua modul.** Pesan dicatat ke tabel `outbox_messages` di transaksi yang sama dengan perubahannya, lalu diteruskan ke handler lewat queue setelah commit (`messages:relay` tiap menit mengulang yang terlewat). Setiap handler dijalankan paling tidak sekali dan dicatat di `processed_messages`, jadi pengulangan dilewati. Contoh: Order tidak lagi memotong stok di dalam transaksinya; Catalog memesan stok di transaksinya sendiri, dan stok dikembalikan bila order gagal dibuat atau lewat `order.expired.v1`.
+- **Layanan di bahasa lain** membaca `outbox_messages` berurutan per `id` dan mencatat yang sudah ditangani di `processed_messages` dengan nama konsumennya sendiri; ia memakai database yang sama sampai datanya perlu dipisah.
 
 ## Menjalankan
 

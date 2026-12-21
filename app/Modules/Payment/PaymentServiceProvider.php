@@ -8,8 +8,8 @@ use App\Modules\Payment\Application\Listeners\ExpirePaymentsWhenOrderExpired;
 use App\Modules\Payment\Console\CheckPendingPaymentsCommand;
 use App\Modules\Payment\Domain\Contracts\PaymentGateway;
 use App\Modules\Payment\Infrastructure\Doku\DokuGateway;
+use App\Shared\Messaging\Outbox;
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Support\Facades\Event;
 
 class PaymentServiceProvider extends ModuleServiceProvider
 {
@@ -20,7 +20,7 @@ class PaymentServiceProvider extends ModuleServiceProvider
 
     protected function bootModule(): void
     {
-        Event::listen(OrderExpired::class, ExpirePaymentsWhenOrderExpired::class);
+        $this->app->make(Outbox::class)->subscribe(OrderExpired::class, ExpirePaymentsWhenOrderExpired::class);
 
         $this->commands([CheckPendingPaymentsCommand::class]);
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {

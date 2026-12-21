@@ -6,23 +6,22 @@ use App\Modules\Auth\Contracts\CustomerDirectory;
 use App\Modules\Order\Application\Mail\OrderPaidMail;
 use App\Modules\Order\Domain\Models\Order;
 use App\Modules\Order\Events\OrderPaid;
-use Illuminate\Contracts\Queue\ShouldQueue;
+use App\Shared\Messaging\Message;
+use App\Shared\Messaging\MessageHandler;
 use Illuminate\Support\Facades\Mail;
+use LogicException;
 
 /**
- * Emails the customer a receipt. Queued, so a slow mail server never holds up the payment notification.
+ * Emails the customer a receipt, from the queue, so a slow mail server never holds up the payment notification.
  */
-final class SendOrderPaidEmail implements ShouldQueue
+final class SendOrderPaidEmail implements MessageHandler
 {
-    public bool $afterCommit = true;
-
-    public int $tries = 3;
-
     public function __construct(private CustomerDirectory $customers) {}
 
-    public function handle(OrderPaid $event): void
+    public function handle(Message $message): void
     {
-        $order = Order::with('items')->findOrFail($event->orderId);
+        $message instanceof OrderPaid || throw new LogicException('Subscribe this handler to '.OrderPaid::name().'.');
+        $order = Order::with('items')->where('public_id', $message->orderId)->firstOrFail();
         $customer = $this->customers->find($order->user_id);
 
         Mail::to($customer->email)->send(new OrderPaidMail($order, $customer->name));

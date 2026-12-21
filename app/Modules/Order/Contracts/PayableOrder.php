@@ -2,8 +2,6 @@
 
 namespace App\Modules\Order\Contracts;
 
-use Carbon\CarbonImmutable;
-
 final readonly class PayableOrder
 {
     public function __construct(
@@ -11,6 +9,7 @@ final readonly class PayableOrder
         public string $publicId,
         public string $number,
         public int $amount,
-        public CarbonImmutable $expiresAt,
+        /** ISO-8601 */
+        public string $expiresAt,
     ) {}
 }

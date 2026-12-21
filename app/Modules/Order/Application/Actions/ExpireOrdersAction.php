@@ -2,18 +2,19 @@
 
 namespace App\Modules\Order\Application\Actions;
 
-use App\Modules\Catalog\Contracts\ProductCatalog;
 use App\Modules\Order\Domain\Enums\OrderStatus;
 use App\Modules\Order\Domain\Models\Order;
 use App\Modules\Order\Events\OrderExpired;
+use App\Shared\Messaging\Outbox;
 use Illuminate\Support\Facades\DB;
 
 final class ExpireOrdersAction
 {
-    public function __construct(private ProductCatalog $catalog) {}
+    public function __construct(private Outbox $outbox) {}
 
     /**
-     * Expire every pending order whose payment time (plus the grace period) has passed and put its stock back.
+     * Expire every pending order whose payment time (plus the grace period) has passed. `OrderExpired` tells Catalog
+     * to put the stock back and Payment to expire the order's payments.
      *
      * @return int the number of orders expired
      */
@@ -29,7 +30,6 @@ final class ExpireOrdersAction
                 foreach ($orders as $order) {
                     if ($this->expire($order->id)) {
                         $expired++;
-                        OrderExpired::dispatch($order->id);
                     }
                 }
             });
@@ -47,7 +47,7 @@ final class ExpireOrdersAction
             }
 
             $order->update(['status' => OrderStatus::Expired]);
-            $this->catalog->releaseStock($order->items->groupBy('product_public_id')->map->sum('quantity')->all());
+            $this->outbox->record(new OrderExpired($order->public_id, $order->items->groupBy('product_public_id')->map->sum('quantity')->all()));
 
             return true;
         });
